@@ -28,11 +28,12 @@ import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from scipy.optimize import curve_fit
 
-BOX_SIZE_0 = 10                # Hoogte en lengte startvolume
+BOX_SIZE_0 = 10 #-9            #in nm    # Hoogte en lengte startvolume
 N = 40                         # Aantal deeltjes
-V_0 = 1                        # Startsnelheid van deeltjes
-RADIUS = 0.3                   # Straal van moleculen
+V_0 = 1                              # Startsnelheid van deeltjes
+RADIUS = 0.3 #e-9             #in nm      # Straal van moleculen 
 DT = 0.1 * RADIUS / V_0        # Tijdstap om geen botsing te missen
+
 ```
 
 Dan maken we weer gebruik van de klasse voor het deeltje:
@@ -166,6 +167,11 @@ def create_uniform_particles(particles):
     """ Leegmaken en opnieuw aanmaken van deeltjes met uniforme snelheid in lijst """
     particles.clear()
     ### YOUR CODE HERE ###
+    for i in range(N):
+        vx=0
+        vy = V_0    
+        pos = np.random.uniform(-BOX_SIZE_0/2 + RADIUS, BOX_SIZE_0/2 - RADIUS, 2)
+        particles.append(ParticleClass(m=1.0, v=[vx, vy], r=pos, R=RADIUS))
 ```
 
 
@@ -176,11 +182,48 @@ Creëer `N` deeltjes met deze functie en plot hiervan de kinetische energie in d
 
 ```python tags=["NB4_numsteps"]
 # Jouw antwoord
+particles= []
+create_uniform_particles(particles)
 
-#def calculate_num_steps():
-#    return ...
+KE_tot_x= np.array([])
+KE_tot_y= np.array([])
+
+def kinetic_energy(particles):
+    KE_x_c=0
+    KE_y_c=0
+    global KE_tot_x
+    global KE_tot_y
+    count = 1
+    for p in particles:
+        KE_x_c+=p.m*p.v[0]**2/2
+        KE_y_c+=p.m*p.v[1]**2/2
+        count+=1
+        if count==N:
+            KE_tot_x= np.append(KE_tot_x,KE_x_c)
+            KE_tot_y= np.append(KE_tot_y,KE_y_c)
+            
+
+def calculate_num_steps():
+    return 4*BOX_SIZE_0
 
 ### YOUR CODE HERE ###
+steps = calculate_num_steps()
+i=0
+
+
+while i < steps:
+    take_time_step(particles)
+    kinetic_energy(particles)
+    
+    i+=1
+
+x_tst = np.linspace(0,steps,steps)
+
+
+plt.figure()
+plt.plot(x_tst,KE_tot_x,label= "kinetic x")
+plt.plot(x_tst,KE_tot_y,label= "kinetic y")
+plt.legend()
 ```
 
 <!-- #region tags=[] -->
@@ -199,7 +242,7 @@ Om de snelheidsverdeling van de deeltjes te bepalen kan je gebruik maken van de 
 particles = []
 
 create_uniform_particles(particles)
-for i in range(num_steps):
+for i in range(steps):
     take_time_step(particles)
 
 speeds = [np.linalg.norm(p.v) for p in particles]
@@ -350,9 +393,14 @@ Maak een fit van het histogram dat je hierboven hebt gemaakt en haal hieruit de 
 ```python tags=["NB4_maxwell2d"]
 # Jouw antwoord
 
+m=1
+k=1
+
 particles = []
 num_bins = 20
 tot_counts = np.zeros(num_bins, dtype=float)
+
+
 
 plt.figure()
 plt.xlabel('Speed')
@@ -369,8 +417,35 @@ for i in range(5000):
 
 norm_counts = tot_counts / 20
 
-def maxwell2d(v,a):
+#Midden van bins geven
+bin_mid = 0.5 * (bins[:-1] + bins[1:])
+
+
+
+def maxwell2d(v,T):
 ### YOUR CODE HERE ###
+    return (m*v / (k * T)) * np.exp(-(m * v**2) / (2 * k * T))
+
+mask = norm_counts > 0
+
+
+curve_1, cow = curve_fit(maxwell2d, bin_mid[:-2], norm_counts[:-2], p0=[4], bounds=(0,np.inf))
+
+T_fit = curve_1[0]
+print("Temperatuur uit fit =", T_fit)
+
+print(bin_mid)
+print(norm_counts)
+
+plt.bar(bin_mid, norm_counts ,width=bins[1]-bins[0] ,alpha=0.5 ,label='Simulatie')
+v_fit = np.linspace(0, 3*V_0, 200)
+plt.plot(v_fit, maxwell2d(v_fit, T_fit), 'r-', lw=2, label=f'Fit: T = {T_fit:.3f}')
+plt.xlabel('Snelheid')
+plt.ylabel('Probability')
+plt.legend()
+plt.show()
+
+#T= v**2*m/2k
 ```
 
 ```{exercise}
@@ -390,5 +465,18 @@ We kunnen deze opdracht makkelijk uitbreiden door de deeltjes van verschillende 
 ```
 
 ```python tags=["NB4_excellent"]
+#De gemiddelde temperatuur is ongeveer T= m*v_gem**2/2*k
+#Aangezien v_gem rond de 1 zit blijkent uit het histogram kunnen we dit invullen met de rest van de variabelen
+v_gem=1
+k=1
+m=1
+
+T= m*v_gem**2/2*k
+print(T)
+
+#Deze waarde van T komt dicht in de buurt van de gevonden waarde door middel van curve_fit dus kunnen we stellen dat deze kloppen
+```
+
+```python
 
 ```
